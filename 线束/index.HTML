@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1e3a8a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>线束产线管理系统</title>
+  <style>
+    :root {
+      --bg:#0b1220;--sidebar:#111827;--card:#1e293b;--border:#334155;
+      --text:#f1f5f9;--muted:#94a3b8;--primary:#3b82f6;
+      --success:#22c55e;--warning:#f59e0b;--danger:#ef4444;
+    }
+    *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+    body{font-family:"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);height:100dvh;overflow:hidden;display:flex}
+    .sidebar{width:260px;background:var(--sidebar);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0}
+    .sidebar-header{padding:1.1rem 1rem;border-bottom:1px solid var(--border);font-weight:700;font-size:1.05rem;display:flex;align-items:center;gap:.5rem}
+    .sidebar-header span{color:var(--primary)}
+    .line-list{flex:1;overflow-y:auto;padding:.75rem}
+    .line-item{padding:.75rem .9rem;border-radius:10px;cursor:pointer;margin-bottom:.4rem;border:1px solid transparent}
+    .line-item:hover{background:#1e293b}
+    .line-item.active{background:#1e3a5f;border-color:var(--primary)}
+    .line-item .name{font-weight:600;font-size:.95rem}
+    .line-item .meta{font-size:.75rem;color:var(--muted);margin-top:.2rem}
+    .sidebar-actions{padding:.75rem;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:.5rem}
+    .main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+    .topbar{padding:.85rem 1rem;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap;background:#0f172a}
+    .topbar h2{font-size:1.05rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:50vw}
+    .topbar-actions{display:flex;gap:.4rem;flex-wrap:wrap}
+    .tabs{display:flex;gap:.25rem;padding:.5rem 1rem 0;border-bottom:1px solid var(--border);background:#0f172a;overflow-x:auto}
+    .tab{padding:.5rem 1rem;border-radius:8px 8px 0 0;cursor:pointer;color:var(--muted);font-size:.88rem;border:1px solid transparent;border-bottom:none;white-space:nowrap}
+    .tab:hover{color:var(--text);background:#1e293b}
+    .tab.active{color:var(--text);background:var(--card);border-color:var(--border)}
+    .content{flex:1;overflow:auto;padding:1rem;-webkit-overflow-scrolling:touch}
+    .btn{padding:.45rem .85rem;border-radius:8px;border:none;cursor:pointer;font-size:.85rem;font-weight:500;display:inline-flex;align-items:center;gap:.3rem}
+    .btn-primary{background:var(--primary);color:#fff}
+    .btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}
+    .btn-danger{background:var(--danger);color:#fff}
+    .btn-sm{padding:.28rem .55rem;font-size:.78rem}
+    .btn:disabled{opacity:.4;cursor:not-allowed}
+    .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:.6rem;margin-bottom:1rem}
+    .stat-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:.75rem;text-align:center}
+    .stat-card .num{font-size:1.4rem;font-weight:700}
+    .stat-card .label{font-size:.72rem;color:var(--muted);margin-top:.1rem}
+    .stat-card.ok .num{color:var(--success)}
+    .stat-card.warn .num{color:var(--warning)}
+    .stat-card.bad .num{color:var(--danger)}
+    .stat-card.info .num{color:var(--primary)}
+    .flow-box{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:.9rem;overflow-x:auto;margin-bottom:1rem}
+    .flow{display:flex;align-items:stretch;min-width:max-content}
+    .station{width:165px;min-height:145px;background:#0f172a;border:2px solid var(--border);border-radius:12px;padding:.7rem;cursor:pointer;display:flex;flex-direction:column;flex-shrink:0;position:relative}
+    .station .order{position:absolute;top:-8px;left:8px;background:var(--primary);color:#fff;width:18px;height:18px;border-radius:50%;font-size:.65rem;font-weight:700;display:flex;align-items:center;justify-content:center}
+    .station .name{font-weight:600;font-size:.85rem;margin:.25rem 0}
+    .station .desc{font-size:.7rem;color:var(--muted);flex:1;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+    .station .emp{font-size:.68rem;color:var(--muted);margin-top:.25rem}
+    .station .move-btns{display:flex;gap:3px;margin-top:.35rem}
+    .station .move-btns button{flex:1;padding:.25rem;font-size:.7rem;border-radius:5px;border:1px solid var(--border);background:#1e293b;color:var(--text);cursor:pointer}
+    .station .move-btns button:disabled{opacity:.35}
+    .arrow{display:flex;align-items:center;padding:0 4px;color:var(--muted);font-size:1.2rem}
+    .status-badge{display:inline-block;padding:.1rem .4rem;border-radius:999px;font-size:.65rem;font-weight:600}
+    .status-运行中{background:rgba(34,197,94,.2);color:var(--success)}
+    .status-待机{background:rgba(245,158,11,.2);color:var(--warning)}
+    .status-维护中,.status-停用{background:rgba(239,68,68,.2);color:var(--danger)}
+    .panel{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:.9rem;margin-bottom:1rem;overflow-x:auto}
+    .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.65rem}
+    .form-group{display:flex;flex-direction:column;gap:.25rem}
+    .form-group label{font-size:.75rem;color:var(--muted)}
+    .form-group input,.form-group select,.form-group textarea{background:#0f172a;border:1px solid var(--border);border-radius:8px;padding:.55rem .7rem;color:var(--text);font-size:.9rem;outline:none}
+    .form-group textarea{min-height:70px;resize:vertical}
+    .form-actions{margin-top:.85rem;display:flex;gap:.5rem;flex-wrap:wrap}
+    table{width:100%;border-collapse:collapse;font-size:.82rem}
+    th,td{padding:.55rem .5rem;text-align:left;border-bottom:1px solid var(--border)}
+    th{color:var(--muted);font-weight:500;font-size:.72rem;white-space:nowrap}
+    .empty{text-align:center;padding:2.5rem 1rem;color:var(--muted)}
+    .modal-mask{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:100;padding:1rem}
+    .modal-mask.show{display:flex}
+    .modal{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:1.1rem;width:100%;max-width:520px;max-height:90vh;overflow-y:auto}
+    .modal h3{margin-bottom:.9rem;font-size:1.05rem}
+    .hidden{display:none!important}
+    @media(max-width:768px){
+      .sidebar{width:100%;max-height:38vh;border-right:none;border-bottom:1px solid var(--border)}
+      body{flex-direction:column}
+      .main{min-height:62vh}
+      .station{width:150px;min-height:130px}
+    }
+  </style>
+</head>
+<body>
+<aside class="sidebar">
+  <div class="sidebar-header">🔌 <span>线束产线</span> 管理系统</div>
+  <div class="line-list" id="lineList"></div>
+  <div class="sidebar-actions">
+    <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="openLineModal()">＋ 新建产线</button>
+    <button class="btn btn-outline" style="width:100%;justify-content:center" onclick="exportAll()">导出全部备份</button>
+    <button class="btn btn-outline" style="width:100%;justify-content:center" onclick="document.getElementById('importFile').click()">导入备份</button>
+    <input type="file" id="importFile" accept=".json" class="hidden" onchange="importAll(event)" />
+  </div>
+</aside>
+<div class="main">
+  <div class="topbar">
+    <h2 id="lineTitle">请选择或新建产线</h2>
+    <div class="topbar-actions hidden" id="lineActions">
+      <button class="btn btn-outline btn-sm" onclick="openLineModal(true)">编辑产线</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteLine()">删除产线</button>
+    </div>
+  </div>
+  <div class="tabs" id="tabs" style="display:none">
+    <div class="tab active" data-tab="flow" onclick="switchTab('flow')">工位流程</div>
+    <div class="tab" data-tab="shift" onclick="switchTab('shift')">班次管理</div>
+    <div class="tab" data-tab="output" onclick="switchTab('output')">产量统计</div>
+    <div class="tab" data-tab="exception" onclick="switchTab('exception')">异常记录</div>
+  </div>
+  <div class="content" id="content"><div class="empty">← 请新建或选择一条生产线开始使用</div></div>
+</div>
+
+<div class="modal-mask" id="lineModal"><div class="modal">
+  <h3 id="lineModalTitle">新建产线</h3>
+  <div class="form-grid" style="grid-template-columns:1fr">
+    <div class="form-group"><label>产线名称 *</label><input type="text" id="lineName" placeholder="例如：A线" /></div>
+    <div class="form-group"><label>产线描述</label><textarea id="lineDesc"></textarea></div>
+  </div>
+  <div class="form-actions">
+    <button class="btn btn-primary" onclick="saveLine()">保存</button>
+    <button class="btn btn-outline" onclick="closeLineModal()">取消</button>
+  </div>
+</div></div>
+
+<div class="modal-mask" id="stationModal"><div class="modal">
+  <h3 id="stationModalTitle">新增工位</h3>
+  <div class="form-grid">
+    <div class="form-group"><label>工位名称 *</label><input type="text" id="stName" /></div>
+    <div class="form-group"><label>状态</label>
+      <select id="stStatus"><option>运行中</option><option>待机</option><option>维护中</option><option>停用</option></select>
+    </div>
+    <div class="form-group"><label>员工姓名</label><input type="text" id="stEmpName" /></div>
+    <div class="form-group"><label>工号</label><input type="text" id="stEmpNo" /></div>
+    <div class="form-group"><label>入职日期</label><input type="date" id="stHireDate" /></div>
+    <div class="form-group"><label>产能(件/班)</label><input type="number" id="stCapacity" value="100" min="0" /></div>
+    <div class="form-group" style="grid-column:1/-1"><label>描述</label><textarea id="stDesc"></textarea></div>
+    <div class="form-group" style="grid-column:1/-1"><label>SOP / 备注</label><textarea id="stNotes"></textarea></div>
+  </div>
+  <div class="form-actions">
+    <button class="btn btn-primary" onclick="saveStation()">保存</button>
+    <button class="btn btn-outline" onclick="closeStationModal()">取消</button>
+    <button class="btn btn-danger" id="btnDelStation" style="display:none;margin-left:auto" onclick="deleteStation()">删除工位</button>
+  </div>
+</div></div>
+
+<div class="modal-mask" id="shiftModal"><div class="modal">
+  <h3 id="shiftModalTitle">添加班次</h3>
+  <div class="form-grid" style="grid-template-columns:1fr">
+    <div class="form-group"><label>班次名称 *</label><input type="text" id="shName" placeholder="早班" /></div>
+    <div class="form-group"><label>开始时间</label><input type="time" id="shStart" value="08:00" /></div>
+    <div class="form-group"><label>结束时间</label><input type="time" id="shEnd" value="16:00" /></div>
+    <div class="form-group"><label>负责人</label><input type="text" id="shLeader" /></div>
+  </div>
+  <div class="form-actions">
+    <button class="btn btn-primary" onclick="saveShift()">保存</button>
+    <button class="btn btn-outline" onclick="closeShiftModal()">取消</button>
+  </div>
+</div></div>
+
+<div class="modal-mask" id="outputModal"><div class="modal">
+  <h3>登记产量</h3>
+  <div class="form-grid" style="grid-template-columns:1fr">
+    <div class="form-group"><label>日期 *</label><input type="date" id="opDate" /></div>
+    <div class="form-group"><label>班次</label><select id="opShift"></select></div>
+    <div class="form-group"><label>计划产量</label><input type="number" id="opPlan" value="0" min="0" /></div>
+    <div class="form-group"><label>实际产量 *</label><input type="number" id="opActual" value="0" min="0" /></div>
+    <div class="form-group"><label>合格数</label><input type="number" id="opOk" value="0" min="0" /></div>
+    <div class="form-group"><label>备注</label><input type="text" id="opNote" /></div>
+  </div>
+  <div class="form-actions">
+    <button class="btn btn-primary" onclick="saveOutput()">保存</button>
+    <button class="btn btn-outline" onclick="closeOutputModal()">取消</button>
+  </div>
+</div></div>
+
+<div class="modal-mask" id="excModal"><div class="modal">
+  <h3>登记异常</h3>
+  <div class="form-grid" style="grid-template-columns:1fr">
+    <div class="form-group"><label>日期时间 *</label><input type="datetime-local" id="exTime" /></div>
+    <div class="form-group"><label>工位</label><select id="exStation"></select></div>
+    <div class="form-group"><label>异常类型</label>
+      <select id="exType"><option>设备故障</option><option>质量异常</option><option>缺料</option><option>人员异常</option><option>其他</option></select>
+    </div>
+    <div class="form-group"><label>严重程度</label>
+      <select id="exLevel"><option>一般</option><option>严重</option><option>紧急</option></select>
+    </div>
+    <div class="form-group"><label>描述 *</label><textarea id="exDesc"></textarea></div>
+    <div class="form-group"><label>处理结果</label><textarea id="exResult" placeholder="处理后填写"></textarea></div>
+    <div class="form-group">
+      <label>现场图片（可多张，建议每张不超过1.5MB）</label>
+      <input type="file" id="exImages" accept="image/*" multiple />
+      <div id="exImagePreview" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div>
+    </div>
+  </div>
+  <div class="form-actions">
+    <button class="btn btn-primary" onclick="saveException()">保存</button>
+    <button class="btn btn-outline" onclick="closeExcModal()">取消</button>
+  </div>
+</div></div>
+
+<script>
+const STORAGE_KEY='harness_app_v2';
+let db={lines:[],currentLineId:null};
+let currentTab='flow';
+let editingStationId=null,editingLineId=null,editingShiftId=null;
+let pendingExImages=[];
+let nextIds={line:1,station:1,shift:1,output:1,exception:1};
+const DEFAULT_STATIONS=[
+  {name:'预装端子工位',desc:'插端子入护套，一插二听三回拉',status:'运行中',empName:'',empNo:'',hireDate:'',capacity:180,notes:''},
+  {name:'分装/绞线工位',desc:'绞线、超声波焊接',status:'运行中',empName:'',empNo:'',hireDate:'',capacity:150,notes:''},
+  {name:'总装布线工位',desc:'工装板布线、定位连接器',status:'运行中',empName:'',empNo:'',hireDate:'',capacity:80,notes:''},
+  {name:'缠带包扎工位',desc:'胶带缠绕、波纹管防护',status:'运行中',empName:'',empNo:'',hireDate:'',capacity:90,notes:''},
+  {name:'电性能测试工位',desc:'导通、短路检测',status:'运行中',empName:'',empNo:'',hireDate:'',capacity:200,notes:''},
+  {name:'包装入库',desc:'包装、贴标、入库',status:'运行中',empName:'',empNo:'',hireDate:'',capacity:250,notes:''}
+];
+function load(){try{const raw=localStorage.getItem(STORAGE_KEY);if(raw){db=JSON.parse(raw);db.lines.forEach(l=>{nextIds.line=Math.max(nextIds.line,l.id+1);(l.stations||[]).forEach(s=>nextIds.station=Math.max(nextIds.station,s.id+1));(l.shifts||[]).forEach(s=>nextIds.shift=Math.max(nextIds.shift,s.id+1));(l.outputs||[]).forEach(s=>nextIds.output=Math.max(nextIds.output,s.id+1));(l.exceptions||[]).forEach(s=>nextIds.exception=Math.max(nextIds.exception,s.id+1));});}}catch(e){}}
+function save(){localStorage.setItem(STORAGE_KEY,JSON.stringify(db));}
+function currentLine(){return db.lines.find(l=>l.id===db.currentLineId)||null;}
+function esc(s){return !s?'':String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function renderLineList(){
+  const html=!db.lines.length?'<div style="padding:1rem;color:var(--muted);font-size:.85rem">暂无产线，点击下方新建</div>':
+    db.lines.map(l=>`<div class="line-item ${l.id===db.currentLineId?'active':''}" onclick="selectLine(${l.id})"><div class="name">${esc(l.name)}</div><div class="meta">${(l.stations||[]).length} 工位 · ${(l.shifts||[]).length} 班次</div></div>`).join('');
+  document.getElementById('lineList').innerHTML=html;
+}
+function selectLine(id){
+  db.currentLineId=id;save();renderLineList();
+  document.getElementById('tabs').style.display='flex';
+  document.getElementById('lineActions').classList.remove('hidden');
+  const line=currentLine();
+  document.getElementById('lineTitle').textContent=line.name;
+  switchTab(currentTab);
+}
+function openLineModal(isEdit){
+  editingLineId=isEdit?db.currentLineId:null;
+  document.getElementById('lineModalTitle').textContent=isEdit?'编辑产线':'新建产线';
+  if(isEdit){const l=currentLine();document.getElementById('lineName').value=l.name;document.getElementById('lineDesc').value=l.desc||'';}
+  else{document.getElementById('lineName').value='';document.getElementById('lineDesc').value='';}
+  document.getElementById('lineModal').classList.add('show');
+}
+function closeLineModal(){document.getElementById('lineModal').classList.remove('show');}
+function saveLine(){
+  const name=document.getElementById('lineName').value.trim();
+  if(!name){alert('请填写产线名称');return;}
+  const desc=document.getElementById('lineDesc').value.trim();
+  if(editingLineId){const l=db.lines.find(x=>x.id===editingLineId);l.name=name;l.desc=desc;}
+  else{
+    const stations=DEFAULT_STATIONS.map(s=>({id:nextIds.station++,...s}));
+    const line={id:nextIds.line++,name,desc,stations,
+      shifts:[{id:nextIds.shift++,name:'早班',start:'08:00',end:'16:00',leader:''},{id:nextIds.shift++,name:'中班',start:'16:00',end:'00:00',leader:''}],
+      outputs:[],exceptions:[]};
+    db.lines.push(line);db.currentLineId=line.id;
+  }
+  save();closeLineModal();renderLineList();selectLine(db.currentLineId);
+}
+function deleteLine(){
+  if(!db.currentLineId||!confirm('确定删除该产线及全部数据？'))return;
+  db.lines=db.lines.filter(l=>l.id!==db.currentLineId);
+  db.currentLineId=db.lines.length?db.lines[0].id:null;save();renderLineList();
+  if(db.currentLineId)selectLine(db.currentLineId);
+  else{
+    document.getElementById('lineTitle').textContent='请选择或新建产线';
+    document.getElementById('tabs').style.display='none';
+    document.getElementById('lineActions').classList.add('hidden');
+    document.getElementById('content').innerHTML='<div class="empty">请新建或选择一条生产线开始使用</div>';
+  }
+}
+function switchTab(tab){
+  currentTab=tab;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.tab===tab));
+  const line=currentLine();if(!line)return;
+  if(tab==='flow')renderFlowTab(line);
+  else if(tab==='shift')renderShiftTab(line);
+  else if(tab==='output')renderOutputTab(line);
+  else if(tab==='exception')renderExceptionTab(line);
+}
+function renderFlowTab(line){
+  const stations=line.stations||[];
+  const running=stations.filter(s=>s.status==='运行中').length;
+  let html=`<div class="stats">
+    <div class="stat-card info"><div class="num">${stations.length}</div><div class="label">工位</div></div>
+    <div class="stat-card ok"><div class="num">${running}</div><div class="label">运行中</div></div>
+    <div class="stat-card warn"><div class="num">${stations.filter(s=>s.status==='待机').length}</div><div class="label">待机</div></div>
+    <div class="stat-card bad"><div class="num">${stations.filter(s=>s.status==='维护中'||s.status==='停用').length}</div><div class="label">维护/停用</div></div>
+  </div>
+  <div style="margin-bottom:.7rem"><button class="btn btn-primary btn-sm" onclick="openStationModal()">＋ 新增工位</button></div>
+  <div class="flow-box"><div class="flow">`;
+  if(!stations.length)html+='<div class="empty">暂无工位</div>';
+  else stations.forEach((s,i)=>{
+    html+=`<div class="station" onclick="openStationModal(${s.id})">
+      <div class="order">${i+1}</div><div class="name">${esc(s.name)}</div><div class="desc">${esc(s.desc||'')}</div>
+      <div style="margin-top:.25rem"><span class="status-badge status-${s.status}">${s.status}</span></div>
+      <div class="emp">${esc(s.empName||'-')} · ${esc(s.empNo||'-')}</div>
+      <div class="move-btns" onclick="event.stopPropagation()">
+        <button ${i===0?'disabled':''} onclick="moveStation(${s.id},-1)">←</button>
+        <button ${i===stations.length-1?'disabled':''} onclick="moveStation(${s.id},1)">→</button>
+      </div></div>`;
+    if(i<stations.length-1)html+='<div class="arrow">→</div>';
+  });
+  html+='</div></div>';
+  document.getElementById('content').innerHTML=html;
+}
+function openStationModal(id){
+  editingStationId=id||null;
+  document.getElementById('stationModalTitle').textContent=id?'编辑工位':'新增工位';
+  const delBtn=document.getElementById('btnDelStation');
+  if(delBtn)delBtn.style.display=id?'inline-flex':'none';
+  if(id){
+    const s=currentLine().stations.find(x=>x.id===id);
+    document.getElementById('stName').value=s.name;
+    document.getElementById('stStatus').value=s.status;
+    document.getElementById('stEmpName').value=s.empName||'';
+    document.getElementById('stEmpNo').value=s.empNo||'';
+    document.getElementById('stHireDate').value=s.hireDate||'';
+    document.getElementById('stCapacity').value=s.capacity||0;
+    document.getElementById('stDesc').value=s.desc||'';
+    document.getElementById('stNotes').value=s.notes||'';
+  }else{
+    ['stName','stEmpName','stEmpNo','stHireDate','stDesc','stNotes'].forEach(i=>document.getElementById(i).value='');
+    document.getElementById('stStatus').value='运行中';
+    document.getElementById('stCapacity').value=100;
+  }
+  document.getElementById('stationModal').classList.add('show');
+}
+function closeStationModal(){document.getElementById('stationModal').classList.remove('show');}
+function saveStation(){
+  const name=document.getElementById('stName').value.trim();
+  if(!name){alert('请填写工位名称');return;}
+  const line=currentLine();
+  const data={name,status:document.getElementById('stStatus').value,
+    empName:document.getElementById('stEmpName').value.trim(),
+    empNo:document.getElementById('stEmpNo').value.trim(),
+    hireDate:document.getElementById('stHireDate').value,
+    capacity:parseFloat(document.getElementById('stCapacity').value)||0,
+    desc:document.getElementById('stDesc').value.trim(),
+    notes:document.getElementById('stNotes').value.trim()};
+  if(editingStationId)Object.assign(line.stations.find(x=>x.id===editingStationId),data);
+  else line.stations.push({id:nextIds.station++,...data});
+  save();closeStationModal();renderFlowTab(line);
+}
+function deleteStation(){
+  if(!editingStationId||!confirm('确定删除该工位？'))return;
+  const line=currentLine();
+  line.stations=line.stations.filter(s=>s.id!==editingStationId);
+  save();closeStationModal();renderFlowTab(line);
+}
+function moveStation(id,dir){
+  const line=currentLine();
+  const idx=line.stations.findIndex(s=>s.id===id);
+  const ni=idx+dir;if(ni<0||ni>=line.stations.length)return;
+  [line.stations[idx],line.stations[ni]]=[line.stations[ni],line.stations[idx]];
+  save();renderFlowTab(line);
+}
+function renderShiftTab(line){
+  const shifts=line.shifts||[];
+  let html=`<div style="margin-bottom:.7rem"><button class="btn btn-primary btn-sm" onclick="openShiftModal()">＋ 添加班次</button></div>
+    <div class="panel"><table><thead><tr><th>班次</th><th>时间</th><th>负责人</th><th>操作</th></tr></thead><tbody>`;
+  if(!shifts.length)html+='<tr><td colspan="4" class="empty">暂无班次</td></tr>';
+  else shifts.forEach(s=>{
+    html+=`<tr><td><strong>${esc(s.name)}</strong></td><td>${esc(s.start)}~${esc(s.end)}</td><td>${esc(s.leader||'-')}</td>
+      <td><button class="btn btn-outline btn-sm" onclick="openShiftModal(${s.id})">编辑</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteShift(${s.id})">删</button></td></tr>`;
+  });
+  html+='</tbody></table></div>';
+  document.getElementById('content').innerHTML=html;
+}
+function openShiftModal(id){
+  editingShiftId=id||null;
+  document.getElementById('shiftModalTitle').textContent=id?'编辑班次':'添加班次';
+  if(id){const s=currentLine().shifts.find(x=>x.id===id);
+    document.getElementById('shName').value=s.name;document.getElementById('shStart').value=s.start;
+    document.getElementById('shEnd').value=s.end;document.getElementById('shLeader').value=s.leader||'';}
+  else{document.getElementById('shName').value='';document.getElementById('shStart').value='08:00';
+    document.getElementById('shEnd').value='16:00';document.getElementById('shLeader').value='';}
+  document.getElementById('shiftModal').classList.add('show');
+}
+function closeShiftModal(){document.getElementById('shiftModal').classList.remove('show');}
+function saveShift(){
+  const name=document.getElementById('shName').value.trim();
+  if(!name){alert('请填写班次名称');return;}
+  const line=currentLine();
+  const data={name,start:document.getElementById('shStart').value,end:document.getElementById('shEnd').value,leader:document.getElementById('shLeader').value.trim()};
+  if(editingShiftId)Object.assign(line.shifts.find(x=>x.id===editingShiftId),data);
+  else line.shifts.push({id:nextIds.shift++,...data});
+  save();closeShiftModal();renderShiftTab(line);
+}
+function deleteShift(id){
+  if(!confirm('删除该班次？'))return;
+  const line=currentLine();line.shifts=line.shifts.filter(s=>s.id!==id);save();renderShiftTab(line);
+}
+function renderOutputTab(line){
+  const outputs=(line.outputs||[]).slice().reverse();
+  const totalActual=outputs.reduce((a,o)=>a+(o.actual||0),0);
+  const totalOk=outputs.reduce((a,o)=>a+(o.ok||0),0);
+  const rate=totalActual?((totalOk/totalActual)*100).toFixed(1):'-';
+  let html=`<div class="stats">
+    <div class="stat-card info"><div class="num">${outputs.length}</div><div class="label">登记次数</div></div>
+    <div class="stat-card ok"><div class="num">${totalActual}</div><div class="label">累计产量</div></div>
+    <div class="stat-card ok"><div class="num">${totalOk}</div><div class="label">合格</div></div>
+    <div class="stat-card warn"><div class="num">${rate}%</div><div class="label">合格率</div></div>
+  </div>
+  <div style="margin-bottom:.7rem"><button class="btn btn-primary btn-sm" onclick="openOutputModal()">＋ 登记产量</button></div>
+  <div class="panel"><table><thead><tr><th>日期</th><th>班次</th><th>计划</th><th>实际</th><th>合格</th><th>率</th><th>操作</th></tr></thead><tbody>`;
+  if(!outputs.length)html+='<tr><td colspan="7" class="empty">暂无记录</td></tr>';
+  else outputs.forEach(o=>{
+    const r=o.actual?((o.ok/o.actual)*100).toFixed(1)+'%':'-';
+    html+=`<tr><td>${esc(o.date)}</td><td>${esc(o.shiftName||'-')}</td><td>${o.plan||0}</td><td>${o.actual||0}</td><td>${o.ok||0}</td><td>${r}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="deleteOutput(${o.id})">删</button></td></tr>`;
+  });
+  html+='</tbody></table></div>';
+  document.getElementById('content').innerHTML=html;
+}
+function openOutputModal(){
+  const line=currentLine();
+  document.getElementById('opDate').value=new Date().toISOString().slice(0,10);
+  document.getElementById('opShift').innerHTML=(line.shifts||[]).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')||'<option value="">无</option>';
+  document.getElementById('opPlan').value=0;document.getElementById('opActual').value=0;
+  document.getElementById('opOk').value=0;document.getElementById('opNote').value='';
+  document.getElementById('outputModal').classList.add('show');
+}
+function closeOutputModal(){document.getElementById('outputModal').classList.remove('show');}
+function saveOutput(){
+  const line=currentLine();
+  const shiftId=parseInt(document.getElementById('opShift').value)||null;
+  const shift=(line.shifts||[]).find(s=>s.id===shiftId);
+  line.outputs=line.outputs||[];
+  line.outputs.push({id:nextIds.output++,date:document.getElementById('opDate').value,shiftId,shiftName:shift?shift.name:'',
+    plan:parseFloat(document.getElementById('opPlan').value)||0,actual:parseFloat(document.getElementById('opActual').value)||0,
+    ok:parseFloat(document.getElementById('opOk').value)||0,note:document.getElementById('opNote').value.trim()});
+  save();closeOutputModal();renderOutputTab(line);
+}
+function deleteOutput(id){
+  if(!confirm('删除？'))return;
+  const line=currentLine();line.outputs=line.outputs.filter(o=>o.id!==id);save();renderOutputTab(line);
+}
+function renderExceptionTab(line){
+  const list=(line.exceptions||[]).slice().reverse();
+  const open=list.filter(e=>!e.result).length;
+  let html=`<div class="stats">
+    <div class="stat-card info"><div class="num">${list.length}</div><div class="label">总记录</div></div>
+    <div class="stat-card bad"><div class="num">${open}</div><div class="label">未关闭</div></div>
+    <div class="stat-card ok"><div class="num">${list.length-open}</div><div class="label">已处理</div></div>
+  </div>
+  <div style="margin-bottom:.7rem"><button class="btn btn-primary btn-sm" onclick="openExcModal()">＋ 登记异常</button></div>
+  <div class="panel"><table><thead><tr><th>时间</th><th>工位</th><th>类型</th><th>程度</th><th>描述</th><th>结果</th><th>图片</th><th>操作</th></tr></thead><tbody>`;
+  if(!list.length)html+='<tr><td colspan="8" class="empty">暂无异常</td></tr>';
+  else list.forEach(e=>{
+    const st=(line.stations||[]).find(s=>s.id===e.stationId);
+    html+=`<tr><td>${esc((e.time||'').replace('T',' ').slice(0,16))}</td><td>${esc(st?st.name:e.stationName||'-')}</td>
+      <td>${esc(e.type)}</td><td>${esc(e.level)}</td><td>${esc(e.desc)}</td><td>${esc(e.result||'未处理')}</td>
+      <td>${(e.images&&e.images.length)?('<button class="btn btn-outline btn-sm" onclick="viewExImages('+e.id+')">'+e.images.length+'张图</button>'):'-'}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="deleteException(${e.id})">删</button></td></tr>`;
+  });
+  html+='</tbody></table></div>';
+  document.getElementById('content').innerHTML=html;
+}
+function openExcModal(){
+  const line=currentLine();
+  const now=new Date();now.setMinutes(now.getMinutes()-now.getTimezoneOffset());
+  document.getElementById('exTime').value=now.toISOString().slice(0,16);
+  document.getElementById('exStation').innerHTML=(line.stations||[]).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')||'<option value="">无</option>';
+  document.getElementById('exType').value='设备故障';document.getElementById('exLevel').value='一般';
+  document.getElementById('exDesc').value='';document.getElementById('exResult').value='';
+  pendingExImages=[];
+  const fileInput=document.getElementById('exImages');
+  if(fileInput)fileInput.value='';
+  const prev=document.getElementById('exImagePreview');if(prev)prev.innerHTML='';
+  document.getElementById('excModal').classList.add('show');
+  if(fileInput&&!fileInput._bound){
+    fileInput._bound=true;
+    fileInput.addEventListener('change',function(){
+      Array.from(fileInput.files||[]).forEach(file=>{
+        if(!file.type.startsWith('image/'))return;
+        if(file.size>1.5*1024*1024){alert('图片「'+file.name+'」超过1.5MB，已跳过');return;}
+        const reader=new FileReader();
+        reader.onload=function(ev){pendingExImages.push({name:file.name,data:ev.target.result});renderExPreview();};
+        reader.readAsDataURL(file);
+      });
+      fileInput.value='';
+    });
+  }
+}
+function renderExPreview(){
+  const prev=document.getElementById('exImagePreview');if(!prev)return;
+  prev.innerHTML=pendingExImages.map((img,i)=>
+    '<div style="position:relative"><img src="'+img.data+'" style="width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--border)"/><button type="button" onclick="removeExImage('+i+')" style="position:absolute;top:-6px;right:-6px;background:#ef4444;color:#fff;border:none;border-radius:50%;width:20px;height:20px;font-size:12px;cursor:pointer">×</button></div>'
+  ).join('');
+}
+function removeExImage(i){pendingExImages.splice(i,1);renderExPreview();}
+function closeExcModal(){document.getElementById('excModal').classList.remove('show');}
+function saveException(){
+  const desc=document.getElementById('exDesc').value.trim();
+  if(!desc){alert('请填写描述');return;}
+  const line=currentLine();
+  const stationId=parseInt(document.getElementById('exStation').value)||null;
+  const st=(line.stations||[]).find(s=>s.id===stationId);
+  line.exceptions=line.exceptions||[];
+  line.exceptions.push({id:nextIds.exception++,time:document.getElementById('exTime').value,stationId,stationName:st?st.name:'',
+    type:document.getElementById('exType').value,level:document.getElementById('exLevel').value,desc,
+    result:document.getElementById('exResult').value.trim(),images:pendingExImages.slice()});
+  pendingExImages=[];save();closeExcModal();renderExceptionTab(line);
+}
+function viewExImages(id){
+  const line=currentLine();
+  const e=(line.exceptions||[]).find(x=>x.id===id);
+  if(!e||!e.images||!e.images.length){alert('无图片');return;}
+  const w=window.open('','_blank');
+  if(!w){alert('请允许弹窗以查看图片');return;}
+  w.document.write('<html><head><title>异常图片</title><style>body{background:#111;color:#eee;font-family:sans-serif;padding:16px}img{max-width:100%;margin:8px 0;border-radius:8px}</style></head><body>');
+  w.document.write('<h3>异常现场图片（'+e.images.length+'张）</h3>');
+  e.images.forEach(function(img){w.document.write('<div><p>'+(img.name||'')+'</p><img src="'+img.data+'"/></div>');});
+  w.document.write('</body></html>');w.document.close();
+}
+function deleteException(id){
+  if(!confirm('删除？'))return;
+  const line=currentLine();line.exceptions=line.exceptions.filter(e=>e.id!==id);save();renderExceptionTab(line);
+}
+function exportAll(){
+  const blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='线束产线备份_'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href);
+}
+function importAll(ev){
+  const file=ev.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try{
+      const data=JSON.parse(e.target.result);
+      if(!data.lines)throw new Error('格式不正确');
+      if(!confirm('导入将覆盖当前数据，确定？'))return;
+      db=data;if(!db.currentLineId&&db.lines.length)db.currentLineId=db.lines[0].id;
+      save();location.reload();
+    }catch(err){alert('导入失败：'+err.message);}
+  };
+  reader.readAsText(file);ev.target.value='';
+}
+load();renderLineList();
+if(db.currentLineId&&currentLine())selectLine(db.currentLineId);
+</script>
+</body>
+</html>
